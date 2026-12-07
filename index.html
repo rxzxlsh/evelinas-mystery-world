@@ -1779,6 +1779,44 @@ const CASE5 = {
 };
 
 
+function buildCodeInput(container, station, ctx, opts){
+  const solvedKey = opts.key+"_solved", hintKey = opts.key+"_hint";
+  const norm = v=>String(v||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const card = el(`<div class="card q-block">
+    <div class="q-prompt">${opts.prompt}</div>
+    <input type="text" class="code-input" placeholder="${opts.placeholder||"Type your answer..."}" style="width:100%; padding:10px 12px; border:2px solid var(--ink); border-radius:8px; font-family:'Special Elite',monospace; font-size:1.1rem; margin:8px 0; background:var(--paper);">
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn primary code-check">🔓 Try it</button>
+      <button class="reveal-btn code-hint">💡 Hint</button>
+    </div>
+    <div class="feedback code-fb"></div>
+  </div>`);
+  const input = card.querySelector("input");
+  const fb = card.querySelector(".code-fb");
+  const hintBtn = card.querySelector(".code-hint");
+  const checkBtn = card.querySelector(".code-check");
+  function showSolved(){
+    input.value = opts.answers[0]; input.disabled = true; checkBtn.disabled = true;
+    fb.className = "feedback show good code-fb"; fb.innerHTML = opts.success;
+    const hinted = !!ctx.getAnswer(hintKey);
+    ctx.awardStars(station.id, hinted ? Math.max(1, station.maxStars-1) : station.maxStars);
+  }
+  hintBtn.addEventListener("click", ()=>{
+    ctx.setAnswer(hintKey, true);
+    if(!ctx.getAnswer(solvedKey)){ fb.className = "feedback show bad code-fb"; fb.innerHTML = "💡 "+opts.hint; }
+  });
+  checkBtn.addEventListener("click", ()=>{
+    if(opts.answers.map(norm).includes(norm(input.value))){
+      ctx.setAnswer(solvedKey, true); showSolved(); ctx.refresh();
+    } else {
+      fb.className = "feedback show bad code-fb"; fb.textContent = "Not quite — check your clues and try again.";
+    }
+  });
+  input.addEventListener("keydown", e=>{ if(e.key==="Enter") checkBtn.click(); });
+  if(ctx.getAnswer(solvedKey)) showSolved();
+  container.appendChild(card);
+}
+
 /* ============================================================
    CASE #007 — THE SECRET BEHIND THE PHOTOGRAPH
    ============================================================ */
@@ -1878,8 +1916,8 @@ const CASE7_CLASSIFY_Q = [
   {q:"\"The three friends cared about Nora.\" How should we classify this?", opts:["Confirmed","Reasonable inference","Unsupported assumption"], correct:1, why:"Strongly supported by their actions and the letter, though never stated in those exact words."}
 ];
 const CASE7_THEORY_Q = [
-  {q:"Why was Nora's face scratched out of the photograph, and what does this reveal about James? Include a claim, two pieces of evidence, and an explanation connecting them.",
-    sample:"I believe James scratched out Nora's face because he wanted to respect her wish for privacy. In his note, he explains that Nora didn't want her photograph displayed or her name discussed because she felt embarrassed about her family's problems. James also kept the wooden box safe for many years, which shows he wanted to protect their shared memories. This suggests James is loyal and thoughtful, even though he struggled with missing his friend."}
+  {q:"Who placed the photograph in the locked cabinet, and how do you know? Include a claim, two pieces of evidence from the case, and an explanation connecting them.",
+    sample:"I believe Nora placed the photograph in the cabinet herself. The logbook shows a visitor with the initials N.H. signed in last Tuesday afternoon to return something to the Class of 2008, and James, Amelia, and Oliver were all somewhere else at that time. Also, the clues in the wooden box were signed by N. Hartley and led to the safe behind the clock. This suggests Nora wanted the photograph to be found so her friends would come looking for her — the \"secret\" was really an invitation."}
 ];
 const CASE7_SHOWTELL_Q = [
   {q:"A) James was nervous.<br>B) James rubbed his palms against his trousers and kept glancing toward the archive door.", opts:["Option A","Option B"], correct:1},
@@ -1888,6 +1926,38 @@ const CASE7_SHOWTELL_Q = [
   {q:"A) Nora was lonely.<br>B) Nora sat beside the window, watching groups of friends laugh together in the playground.", opts:["Option A","Option B"], correct:1},
   {q:"A) The boy was embarrassed.<br>B) The boy lowered his head, pulled his hood over his face, and avoided everyone's eyes.", opts:["Option A","Option B"], correct:1},
   {q:"A) The teacher was disappointed.<br>B) The teacher placed the unfinished assignment on the desk and sighed before speaking.", opts:["Option A","Option B"], correct:1, why:"Showing uses actions and small details so the reader infers the feeling, instead of just naming it."}
+];
+const CASE7_NEW_EVIDENCE = [
+  "<b>Wait.</b> Before the detectives could close the case, the archive's custodian, Mr. Okafor, wheeled over a cart with two new pieces of evidence: the archive's <b>visitor logbook</b> and the wooden chest, which he'd just finished dusting.",
+  "\"Something's bothering me,\" he said. \"The photograph was inside a <i>locked</i> filing cabinet. There's no sign anyone forced it. And James says he thought the picture had been destroyed years ago. So how did it get in there?\"",
+  "<b>THE LOGBOOK — LAST TUESDAY</b><br>7:00 a.m. — R. Okafor, custodian — cleaning<br>10:15 a.m. — Delivery driver — dropped off supplies<br>4:15 p.m. — <b>N.H.</b> — \"returning something to the Class of 2008\"<br><i>Note in the margin, in Mr. Okafor's handwriting: \"Old Westbrook pupil. Seemed to know the place. Let her into the cabinet room with the spare key.\"</i>",
+  "<b>WHERE EVERYONE ELSE WAS LAST TUESDAY AT 4:15 P.M.</b><br>• <b>James</b> — his day off. The archive's staff calendar shows him away until Wednesday.<br>• <b>Amelia</b> — in a staff meeting at the school from 3:30 to 5:00. Seven teachers can vouch for her.<br>• <b>Oliver</b> — photographing a wedding in another town. His studio window had a sign: \"Closed Tuesday.\"",
+  "Then Mr. Okafor tapped the wooden chest. \"One more oddity. Look how deep this chest is on the outside, and how shallow it is on the inside. Those measurements don't match.\""
+];
+const CASE7_LOGBOOK_Q = [
+  {q:"The cabinet was locked and shows no sign of force. What does that suggest about how the photograph got inside?", opts:["Someone used a key or was let in — it wasn't forced","A burglar smashed it open","It appeared by magic overnight","It was never really in the cabinet"], correct:0, why:"No damage + locked cabinet = someone had legitimate access (a key)."},
+  {q:"Who signed the logbook as returning something to the Class of 2008?", opts:["N.H.","R. Okafor","The delivery driver","James"], correct:0},
+  {q:"James was away on his day off. Does this help or hurt the theory that James put the photograph in the cabinet last Tuesday?", opts:["It hurts the theory — he wasn't there","It proves James did it","It proves nothing at all","It helps the theory — he works at the archive"], correct:0, why:"Having access isn't enough: a good detective also checks where each person was."},
+  {q:"Amelia was in a staff meeting with seven teachers at 4:15. Could she be N.H.?", opts:["No — she has seven witnesses placing her elsewhere","Yes — teachers can be in two places at once","Maybe — witnesses can't be trusted","Yes — her name starts with A"], correct:0},
+  {q:"Oliver's studio was closed and he was shooting a wedding in another town. Could he be N.H.?", opts:["No — he was far away","Yes — he's a photographer, so he'd have the photo","Yes — because he refused to talk earlier","It's impossible to know"], correct:0},
+  {q:"The chest is deeper on the outside than the inside. What's the best inference?", opts:["It may have a hidden compartment (a false bottom)","The wood has swollen with age","Someone measured it wrong","It's just an unusual chest"], correct:0, why:"When measurements don't match, there's space unaccounted for — a clue worth checking."}
+];
+const CASE7_FALSE_BOTTOM = [
+  "Mr. Okafor pressed on the chest's inner floor. With a soft <i>click</i>, a thin wooden panel popped up. Underneath lay a folded card, written in careful pencil:",
+  "<i>\"Whoever finds this: the best hiding place is where everyone looks and nobody sees. Decode the numbers, then open what hides there. The code to open it is the day everything changed — month first, then day.</i><br><b>3 – 12 – 15 – 3 – 11</b><br><i>(A = 1, B = 2, C = 3 ...)</i><br><i>— N. Hartley\"</i>",
+  "N. Hartley. The same initials as the mysterious N.H. in the logbook."
+];
+const CASE7_TWIST = [
+  "The wall clock — Westbrook School's original, rescued by James when the building was torn down — swung forward on a hidden hinge. Behind it sat a small safe. Click. Click. Click. Click. The door opened.",
+  "Inside were two things: a brand-new print of the photograph with <b>nobody's face scratched out</b> — and a letter.",
+  "<i>\"Dear Amelia, Oliver, and James,<br><br>If you're reading this, you cracked my clues. You always were better detectives than you admitted.<br><br>Years ago I asked James to scratch out my face because I was embarrassed. My family's bakery had closed, we had to move, and I couldn't bear being 'the girl everyone felt sorry for.' I'm not embarrassed anymore.<br><br>Last Tuesday I came back to Westbrook for the first time since. I put the photograph back in the cabinet myself, and I hid these clues, because I wanted you to find them. A letter felt too easy to ignore. A mystery felt impossible to ignore.<br><br>I'll be waiting at the old oak tree where our school used to stand, this Saturday at 3 p.m. Bring the box.<br><br>Your friend, Nora\"</i>",
+  "<b>The twist:</b> nobody was hiding a crime. Nora had planted the photograph herself — and the \"mystery\" was an invitation."
+];
+const CASE7_ACCUSE_Q = [
+  {q:"Who placed the photograph in the locked cabinet last Tuesday?", opts:["Nora Hartley (N.H.)","James","Amelia","Oliver"], correct:0, why:"Only N.H. signed in, and the other three each have a solid alibi."},
+  {q:"How did she get into a locked cabinet without forcing it?", opts:["Mr. Okafor let her in with the spare key","She picked the lock","She climbed through a window","James lent her his key"], correct:0, why:"The margin note in the logbook says Mr. Okafor let her in with the spare key."},
+  {q:"Why did James say he \"thought the photograph had been destroyed\"?", opts:["He believed the only copy was gone, so he was truly shocked to see it","He destroyed it himself and was lying","He wanted to scare the detectives","He had never seen it before"], correct:0, why:"His reaction fits genuine surprise, not guilt — another case where behaviour needs context."},
+  {q:"What does this case show about the \"secret\" in the photograph?", opts:["It was a message meant to be found, not a crime to be hidden","It was evidence of a crime","It was a trick played by Oliver","It proved nothing at all"], correct:0}
 ];
 const CASE7_WORD_BANK = ["My character","was the kind of person who","Although most people thought","there was something they didn't know","Every time someone mentioned","the character would","One afternoon","discovered","whispered","What nobody knew was"];
 
@@ -1900,7 +1970,7 @@ const CASE7 = {
         stageHeader(stage, "FILE 007 · BRIEFING", "🖼️ The Briefing", "What a character says, does, and feels aren't always the same thing.");
         stage.appendChild(el(`<div class="card">
           <p>A photograph has turned up in the school's archives. Three faces are clear — one has been carefully scratched out. Nobody knows who, or why.</p>
-          <p style="margin-top:8px;">This case isn't about finding a culprit. It's about reading <i>people</i>: their actions, their words, and the gap that sometimes opens up between the two.</p>
+          <p style="margin-top:8px;">To crack it, you'll need to read <i>people</i> — their actions, their words, and the gap that sometimes opens up between the two — and then follow the clues all the way to the truth.</p>
         </div>`));
         ctx.awardStars(0,2);
         footer(stage, s, ctx);
@@ -1998,15 +2068,72 @@ const CASE7 = {
         stage.appendChild(wrap);
         footer(stage, s, ctx);
       }},
-    {id:13, key:"theory", label:"Final Theory", icon:"🖊️", skill:"Writing", maxStars:3,
+    {id:13, key:"new_evidence", label:"Wait... Something's Off", icon:"🚨", skill:"Reading", maxStars:2,
       render:(stage, s, ctx)=>{
-        stageHeader(stage, "FILE 007 · FINAL THEORY", "🖊️ Why Was Nora's Face Scratched Out?", "Write your theory. Include a claim, two pieces of evidence, and an explanation connecting them.");
+        stageHeader(stage, "FILE 007 · NEW EVIDENCE", "🚨 Wait... Something Doesn't Add Up", "The case looked closed. But the custodian has noticed a problem nobody else has.");
+        stage.appendChild(el(`<div class="card story">${CASE7_NEW_EVIDENCE.map(p=>`<p>${p}</p>`).join("")}</div>`));
+        ctx.awardStars(13,2);
+        footer(stage, s, ctx);
+      }},
+    {id:14, key:"logbook", label:"Crack the Logbook", icon:"📒", skill:"Evidence", maxStars:4,
+      render:(stage, s, ctx)=>{
+        stageHeader(stage, "FILE 007 · THE LOGBOOK", "📒 Crack the Logbook", "Use the logbook and everyone's whereabouts to work out who had access — and who didn't.");
+        const wrap = el(`<div></div>`);
+        buildMCQuiz(wrap, s, CASE7_LOGBOOK_Q, ctx);
+        stage.appendChild(wrap);
+        footer(stage, s, ctx);
+      }},
+    {id:15, key:"false_bottom", label:"The False Bottom", icon:"🗝️", skill:"Reading", maxStars:2,
+      render:(stage, s, ctx)=>{
+        stageHeader(stage, "FILE 007 · THE HIDDEN COMPARTMENT", "🗝️ The False Bottom", "You were right about the chest. Look what was hiding inside.");
+        stage.appendChild(el(`<div class="card story">${CASE7_FALSE_BOTTOM.map(p=>`<p>${p}</p>`).join("")}</div>`));
+        ctx.awardStars(15,2);
+        footer(stage, s, ctx);
+      }},
+    {id:16, key:"decode", label:"Crack the Code", icon:"🔢", skill:"Focus", maxStars:3,
+      render:(stage, s, ctx)=>{
+        stageHeader(stage, "FILE 007 · THE CIPHER", "🔢 Crack the Code", "Nora's card uses a simple number code: A = 1, B = 2, C = 3 ... Z = 26. Decode <b>3 – 12 – 15 – 3 – 11</b> to find where she hid the next clue.");
+        buildCodeInput(stage, s, ctx, {
+          key:"c7_decode", prompt:"What word do the numbers spell?", placeholder:"Type the word...",
+          answers:["clock"], hint:"3 is the 3rd letter of the alphabet (C). What are the 12th, 15th, 3rd, and 11th letters?",
+          success:"✅ <b>CLOCK!</b> Westbrook's old clock — the one James rescued before the school was torn down — still hangs on the archive's far wall."
+        });
+        footer(stage, s, ctx);
+      }},
+    {id:17, key:"safe", label:"Open the Safe", icon:"🔐", skill:"Focus", maxStars:3,
+      render:(stage, s, ctx)=>{
+        stageHeader(stage, "FILE 007 · THE SAFE", "🔐 Open the Safe", "Behind the clock sits a small safe with a 4-digit lock. Nora's card said: <i>\"the day everything changed — month first, then day.\"</i> Where have you seen that date?");
+        buildCodeInput(stage, s, ctx, {
+          key:"c7_safe", prompt:"Enter the 4-digit code (month, then day):", placeholder:"_ _ _ _",
+          answers:["0618","618"], hint:"Check the back of the photograph: \"June 18, 2008.\" June is the 6th month — write it as 06, then 18.",
+          success:"✅ <b>Click!</b> The safe swings open..."
+        });
+        footer(stage, s, ctx);
+      }},
+    {id:18, key:"accuse", label:"Name the Culprit", icon:"👆", skill:"Evidence", maxStars:3,
+      render:(stage, s, ctx)=>{
+        stageHeader(stage, "FILE 007 · THE ACCUSATION", "👆 Name the Culprit", "Before you read what's inside the safe, commit to your answer. Who really put the photograph in the cabinet, and why?");
+        const wrap = el(`<div></div>`);
+        buildMCQuiz(wrap, s, CASE7_ACCUSE_Q, ctx);
+        stage.appendChild(wrap);
+        footer(stage, s, ctx);
+      }},
+    {id:19, key:"twist", label:"The Big Twist", icon:"🎁", skill:"Reading", maxStars:2,
+      render:(stage, s, ctx)=>{
+        stageHeader(stage, "FILE 007 · THE TWIST", "🎁 The Big Twist", "Here's what was inside the safe.");
+        stage.appendChild(el(`<div class="card story">${CASE7_TWIST.map(p=>`<p>${p}</p>`).join("")}</div>`));
+        ctx.awardStars(19,2);
+        footer(stage, s, ctx);
+      }},
+    {id:20, key:"theory", label:"Final Theory", icon:"🖊️", skill:"Writing", maxStars:3,
+      render:(stage, s, ctx)=>{
+        stageHeader(stage, "FILE 007 · FINAL REPORT", "🖊️ Prove Your Case", "Write up how you solved it. Include a claim, two pieces of evidence, and an explanation connecting them.");
         const wrap = el(`<div></div>`);
         buildFreeResponse(wrap, s, CASE7_THEORY_Q, ctx, "c7_theory");
         stage.appendChild(wrap);
         footer(stage, s, ctx);
       }},
-    {id:14, key:"show_tell", label:"Show, Don't Tell", icon:"✨", skill:"Vocabulary", maxStars:3,
+    {id:21, key:"show_tell", label:"Show, Don't Tell", icon:"✨", skill:"Vocabulary", maxStars:3,
       render:(stage, s, ctx)=>{
         stageHeader(stage, "FILE 007 · WRITING WORKSHOP", "✨ Show, Don't Tell", "Authors reveal personality through actions, dialogue, thoughts, and reactions — instead of just naming the feeling. Pick the stronger version.");
         const wrap = el(`<div></div>`);
@@ -2014,7 +2141,7 @@ const CASE7 = {
         stage.appendChild(wrap);
         footer(stage, s, ctx);
       }},
-    {id:15, key:"character_creation", label:"Create Your Own Mystery Character", icon:"🎭", skill:"Writing", maxStars:3,
+    {id:22, key:"character_creation", label:"Create Your Own Mystery Character", icon:"🎭", skill:"Writing", maxStars:3,
       render:(stage, s, ctx)=>{
         stageHeader(stage, "FILE 007 · YOUR TURN", "🎭 Create Your Own Mystery Character", "Invent a character who's hiding something. 9–12 sentences: at least three traits, two shown through actions, one line of dialogue, a mysterious object, and an ending that creates curiosity.");
         stage.appendChild(el(`<div class="card"><p style="font-size:0.85rem; color:var(--ink-soft);">Stuck? Tap a phrase below to drop it in — but try writing on your own first.</p></div>`));
@@ -2034,17 +2161,17 @@ const CASE7 = {
         ta.addEventListener("input", ()=>{
           ctx.setAnswer("c7_character", ta.value);
           const words = ta.value.trim().split(/\s+/).filter(Boolean).length;
-          ctx.awardStars(15, words>=60?3:(words>=30?2:(words>0?1:0)));
+          ctx.awardStars(22, words>=60?3:(words>=30?2:(words>0?1:0)));
           ctx.refresh();
         });
         stage.appendChild(ta);
         if(ta.value){
           const words = ta.value.trim().split(/\s+/).filter(Boolean).length;
-          ctx.awardStars(15, words>=60?3:(words>=30?2:1));
+          ctx.awardStars(22, words>=60?3:(words>=30?2:1));
         }
         footer(stage, s, ctx);
       }},
-    {id:16, key:"handwriting", label:"Handwriting Check (paper)", icon:"✒️", skill:"Spelling", maxStars:2,
+    {id:23, key:"handwriting", label:"Handwriting Check (paper)", icon:"✒️", skill:"Spelling", maxStars:2,
       render:(stage, s, ctx)=>{
         stageHeader(stage, "FILE 007 · PAPER EVIDENCE", "✒️ The Archive Journal", "Grab a pencil!");
         buildPaperTask(stage, s, `Copy this paragraph by hand:<br><br>
@@ -2053,7 +2180,7 @@ const CASE7 = {
           "I finished the archive journal copy on paper with my tutor", ctx, "handwritingDone");
         footer(stage, s, ctx);
       }},
-    {id:17, key:"journal", label:"Weekly Case Journal (paper)", icon:"📓", skill:"Writing", maxStars:1,
+    {id:24, key:"journal", label:"Weekly Case Journal (paper)", icon:"📓", skill:"Writing", maxStars:1,
       render:(stage, s, ctx)=>{
         stageHeader(stage, "FILE 007 · HOMEWORK", "📓 The Weekly Case Journal", "One short page a day:");
         const days = [
@@ -2067,28 +2194,27 @@ const CASE7 = {
         buildPaperTask(stage, s, `Print or copy this into the detective notebook to work through across the week. Daily handwriting: copy two sentences from the day's homework neatly.`, "Journal pages are printed / started", ctx, "journalStarted");
         footer(stage, s, ctx);
       }},
-    {id:18, key:"closed", label:"Case Closed", icon:"🔐", skill:"Focus", maxStars:0,
+    {id:25, key:"closed", label:"Case Closed", icon:"🔐", skill:"Focus", maxStars:0,
       render:(stage, s, ctx)=>{
         stage.innerHTML="";
         const name = ctx.getAgent() || "Detective";
         stage.appendChild(el(`<div class="closed-banner">
           <div class="stamp-big">CASE SOLVED</div>
-          <h2>Beautifully read, ${name}!</h2>
-          <p class="stage-sub" style="max-width:560px; margin:10px auto 0;">The fourth child was Nora. James scratched out her face because she'd asked her friends to keep her identity private — her family had gone through difficult times, and she didn't want her personal life becoming gossip around the school.</p></div>`));
+          <h2>Brilliant work, ${name}!</h2>
+          <p class="stage-sub" style="max-width:560px; margin:10px auto 0;">You tracked a visitor through the logbook, cracked a cipher, opened a hidden safe, and discovered the truth: the photograph wasn't hiding a secret. It was <i>delivering</i> one.</p></div>`));
         stage.appendChild(el(`<div class="card story" style="max-width:560px; margin:0 auto 16px;">
-          <p>Amelia respected her privacy. Oliver kept his promise. James preserved the box and the photograph — but he was also quietly avoiding memories that made him sad about losing his friend.</p>
-          <p>The photograph was never evidence of a crime. It was evidence of a friendship.</p>
-          <p><b>The lesson:</b> a person's actions don't always reveal their full motivation. Sometimes people hide things because they're protecting someone, keeping a promise, or struggling with feelings they haven't sorted out yet.</p>
+          <p>Nora Hartley placed the photograph in the cabinet herself — with Mr. Okafor's help — and built a trail of clues so her three old friends would come looking for her. James had scratched out her face years ago at her request, and he'd been quietly missing her ever since.</p>
+          <p><b>The lessons:</b> a character's words, actions, and feelings don't always match — and a secret isn't always something to hide. Sometimes it's an invitation.</p>
         </div>`));
         stage.appendChild(el(`<div class="card" style="max-width:520px; margin:0 auto 16px;">
-          <div class="q-prompt">🏅 Achievement unlocked: Reader of People</div>
+          <div class="q-prompt">🏅 Achievement unlocked: Master of Motives</div>
           <p style="font-size:0.85rem; color:var(--ink-soft);">Total score: ${ctx.totalStars()} / ${ctx.maxTotalStars()} stars</p></div>`));
         const reflect = el(`<div class="card" style="max-width:520px; margin:0 auto;"><div class="q-prompt">What was the hardest part today?</div><textarea placeholder="Type your reflection..."></textarea></div>`);
         const rta = reflect.querySelector("textarea");
         rta.value = ctx.getAnswer("reflection")||"";
         rta.addEventListener("input", ()=>ctx.setAnswer("reflection", rta.value));
         stage.appendChild(reflect);
-        if(!ctx.isComplete(18)){ ctx.markComplete(18); ctx.logCompletion(); }
+        if(!ctx.isComplete(25)){ ctx.markComplete(25); ctx.logCompletion(); }
       }}
   ]
 };
